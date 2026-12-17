@@ -21,17 +21,12 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        working-directory: dpazep.github.io
-        run: npm install
-
-      - name: Build
-        working-directory: dpazep.github.io
-        run: npm run build
+      - run: npm install
+      - run: npm run build
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dpazep.github.io/dist
+          path: dist
 
   deploy:
     needs: build
