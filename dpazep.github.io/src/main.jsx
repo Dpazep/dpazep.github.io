@@ -54,7 +54,7 @@ const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabase
 
 const copy = {
   ru: {
-    title: "Drazer Prise", subtitle: "Каталог цен и предметов",
+    title: "Drazer Priсe", subtitle: "Каталог цен и предметов",
     search: "Найти предмет...", all: "Все предметы", fruits: "Фрукты", skins: "Скины", passes: "Геймпассы", other: "Другое",
     noItems: "Пока нет предметов", noItemsHint: "Проверенные предметы появятся здесь после добавления в каталог.",
     admin: "Админ-панель", signIn: "Войти", email: "Электронная почта", password: "Пароль",
@@ -68,7 +68,7 @@ const copy = {
     language: "Язык", filter: "Фильтр", allTypes: "Все типы", valueLabel: "Стоимость"
   },
     en: {
-    title: "Drazer Prise", subtitle: "Items & values catalog",
+    title: "Drazer Priсe", subtitle: "Items & values catalog",
     search: "Search items...", all: "All items", fruits: "Fruits", skins: "Skins", passes: "Gamepasses", other: "Other",
     noItems: "No items yet", noItemsHint: "Verified items will appear here after they are added to the catalog.",
     admin: "Admin panel", signIn: "Sign in", email: "Email", password: "Password",
@@ -280,8 +280,8 @@ useEffect(() => {
         <div className="eyebrow">COMMUNITY ITEM CATALOG</div>
         <h1>
   {lang === "ru"
-    ? "Drazer Prise — Цены и стоимость Blox Fruits"
-    : "Drazer Prise — Blox Fruits Prices & Values"}
+    ? "Drazer Priсe — Цены и стоимость Blox Fruits"
+    : "Drazer Priсe — Blox Fruits Prices & Values"}
 </h1>
         <p>{lang === "ru" ? "Ищи фрукты, скины и геймпассы в едином каталоге." : "Find fruits, skins and gamepasses in one simple catalog."}</p>
         <div className="search-wrap"><Search size={19}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t.search}/><kbd>⌕</kbd></div>
@@ -423,7 +423,7 @@ useEffect(() => {
             </article>)}</div>}
       </section>
     </main>
-    <footer><span className="brand-mark small">DP</span><span>Drazer Prise</span><span className="footer-note">Unofficial community project</span></footer>
+    <footer><span className="brand-mark small">DP</span><span>Drazer Priсe</span><span className="footer-note">Unofficial community project</span></footer>
 
     {loginOpen && <div className="overlay" onMouseDown={e => e.target === e.currentTarget && setLoginOpen(false)}><form className="modal compact" onSubmit={signIn}>
       <button type="button" className="close" onClick={() => setLoginOpen(false)}><X/></button><div className="modal-icon"><Shield/></div><h2>{t.admin}</h2><p>{t.adminOnly}</p>
