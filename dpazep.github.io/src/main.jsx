@@ -130,7 +130,7 @@ function App() {
 
       const request = supabase
         .from("items")
-        .select("*")
+       .select("id,name_ru,name_en,type,value,permanent_value,image_url,permanent_image_url,sort_order")
         .order("sort_order")
         .order("name_en");
 
