@@ -25,7 +25,13 @@ jobs:
           node-version: 22
 
       - run: npm install
-      - run: npm run build
+      
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://pfmmpcrgatovfpcyzuis.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_2wzGTTf8S7iDBvhqM_YdyQ_81L8p6Wu
+
 
       - uses: actions/upload-pages-artifact@v3
         with:
