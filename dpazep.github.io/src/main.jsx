@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
-import { Search, Globe2, Shield, Plus, Pencil, Trash2, LogOut, X, Menu } from "lucide-react";
+import { Search, Globe2, Shield, Plus, Pencil, Trash2, LogOut, X, Calculator as CalculatorIcon, ArrowLeftRight } from "lucide-react";
 import "./style.css";
 function getImageGlow(img) {
   try {
@@ -85,8 +85,422 @@ const copy = {
 
 const emptyForm = { name_ru: "", name_en: "", type: "fruit", value: "", image_url: "" };
 
+
+function getTradeItemPrice(item, permanent) {
+  if (!item) return null;
+  const rawValue = item.type === "fruit" && permanent && item.permanent_value != null
+    ? item.permanent_value
+    : item.value;
+  if (rawValue === null || rawValue === undefined || rawValue === "") return null;
+  const value = Number(rawValue);
+  return Number.isFinite(value) ? value : null;
+}
+
+const tradeCalculatorStyles = `
+  .topbar { flex-wrap: wrap; }
+  .dp-page-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin-inline: auto;
+    padding: 4px;
+    border: 1px solid rgba(202, 126, 137, .2);
+    border-radius: 999px;
+    background: rgba(36, 24, 28, .76);
+    flex-shrink: 0;
+  }
+  .dp-page-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 8px 15px;
+    border: 0;
+    border-radius: 999px;
+    color: #d7c6c8;
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, transform .18s ease;
+    white-space: nowrap;
+  }
+  .dp-page-tab:hover { color: #fff; background: rgba(180, 91, 105, .17); }
+  .dp-page-tab.active {
+    color: #fff;
+    background: linear-gradient(135deg, #a94d5b, #783640);
+    box-shadow: 0 3px 12px rgba(100, 34, 45, .26);
+  }
+  .dp-trade-page {
+    width: min(100% - 32px, 1040px);
+    margin: 34px auto 76px;
+    color: #f4e9eb;
+  }
+  .dp-trade-heading { text-align: center; margin: 0 auto 22px; }
+  .dp-trade-eyebrow {
+    margin-bottom: 8px;
+    color: #c17b86;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .dp-trade-heading h1 { margin: 0; color: #fff; font-size: clamp(25px, 4vw, 36px); line-height: 1.15; }
+  .dp-trade-heading p { margin: 9px 0 0; color: #bcaeb1; font-size: 14px; }
+  .dp-trade-mode-row { display: flex; justify-content: center; margin: 0 0 14px; }
+  .dp-trade-mode {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px;
+    border: 1px solid rgba(202, 126, 137, .24); border-radius: 999px;
+    background: rgba(49, 34, 38, .82); color: #e8dadd; font: inherit;
+    font-size: 11px; font-weight: 750; letter-spacing: .04em; cursor: pointer;
+  }
+  .dp-trade-mode[aria-pressed="true"] { border-color: rgba(219, 139, 151, .62); color: #ffdce1; background: rgba(117, 49, 61, .44); }
+  .dp-trade-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(8px, 2vw, 20px);
+    padding: clamp(14px, 3vw, 27px);
+    border: 1px solid rgba(198, 129, 139, .2);
+    border-radius: 20px;
+    background: linear-gradient(145deg, rgba(38, 29, 32, .98), rgba(25, 22, 24, .98));
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255,255,255,.025);
+  }
+  .dp-trade-side { min-width: 0; }
+  .dp-trade-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 13px; }
+  .dp-trade-side-title { margin: 0; color: #f7edef; font-size: clamp(13px, 2vw, 17px); font-weight: 780; letter-spacing: .025em; }
+  .dp-trade-total { color: #e5a5ae; font-size: clamp(13px, 2vw, 17px); font-weight: 800; white-space: nowrap; }
+  .dp-trade-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(7px, 1.4vw, 12px); }
+  .dp-trade-slot-wrap { position: relative; min-width: 0; }
+  .dp-trade-slot {
+    position: relative; display: flex; width: 100%; aspect-ratio: 1 / 1;
+    flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+    overflow: hidden; padding: 9px; border: 1px dashed rgba(190, 133, 142, .36);
+    border-radius: 13px; color: #e9dadd; background: linear-gradient(145deg, rgba(56, 42, 47, .85), rgba(37, 29, 33, .9));
+    font: inherit; cursor: pointer; transition: border-color .16s ease, background .16s ease, transform .16s ease;
+  }
+  .dp-trade-slot:hover { border-color: #bd7883; background: linear-gradient(145deg, rgba(78, 47, 55, .9), rgba(43, 31, 36, .96)); transform: translateY(-1px); }
+  .dp-trade-slot.empty { border-style: dashed; background: repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 5px, transparent 5px 10px), rgba(39, 31, 34, .82); }
+  .dp-trade-slot-plus { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; color: #fff; background: linear-gradient(145deg, #bd6573, #813b47); box-shadow: 0 5px 16px rgba(122, 48, 61, .3); }
+  .dp-trade-slot-hint { color: #c7b5b9; font-size: 11px; font-weight: 650; text-align: center; }
+  .dp-trade-slot-image { width: min(68%, 92px); height: 52%; object-fit: contain; filter: drop-shadow(0 5px 9px rgba(0,0,0,.24)); }
+  .dp-trade-slot-name { display: -webkit-box; max-width: 100%; overflow: hidden; color: #f4e7e9; font-size: 11px; font-weight: 700; line-height: 1.25; text-align: center; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .dp-trade-slot-price { color: #e6a0aa; font-size: 11px; font-weight: 800; }
+  .dp-trade-slot-remove { position: absolute; z-index: 2; top: 6px; right: 6px; display: grid; width: 25px; height: 25px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; color: #fff; background: rgba(20, 16, 18, .86); cursor: pointer; }
+  .dp-trade-slot-remove:hover { background: #9c3e4c; }
+  .dp-trade-swap {
+    display: grid; width: 40px; height: 40px; place-items: center; padding: 0;
+    border: 1px solid rgba(199, 128, 139, .32); border-radius: 50%; color: #f6e8ea;
+    background: #38282d; cursor: pointer; transition: transform .18s ease, background .18s ease;
+  }
+  .dp-trade-swap:hover { transform: rotate(180deg); background: #6d3540; }
+  .dp-trade-result { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 15px; padding: 17px 20px; border: 1px solid rgba(198, 129, 139, .2); border-radius: 15px; background: rgba(35, 27, 30, .92); }
+  .dp-trade-result-label { color: #c9b8bc; font-size: 12px; font-weight: 650; }
+  .dp-trade-result-value { margin-top: 4px; color: #fff; font-size: 22px; font-weight: 850; letter-spacing: .02em; }
+  .dp-trade-result-note { margin-top: 4px; color: #b9a9ad; font-size: 12px; }
+  .dp-trade-badge { flex: 0 0 auto; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 850; letter-spacing: .04em; }
+  .dp-trade-badge.win { color: #9df0bd; background: rgba(45, 122, 75, .2); border: 1px solid rgba(100, 205, 143, .28); }
+  .dp-trade-badge.fair { color: #f5d493; background: rgba(153, 113, 43, .18); border: 1px solid rgba(223, 184, 104, .28); }
+  .dp-trade-badge.loss { color: #ffabb2; background: rgba(150, 51, 65, .2); border: 1px solid rgba(225, 105, 121, .28); }
+  .dp-trade-badge.pending { color: #d7c5c9; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.1); }
+  .dp-trade-picker-backdrop { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(9, 7, 8, .76); backdrop-filter: blur(7px); }
+  .dp-trade-picker { display: flex; width: min(100%, 560px); max-height: min(82vh, 720px); flex-direction: column; overflow: hidden; border: 1px solid rgba(205, 130, 142, .3); border-radius: 18px; color: #f4e9eb; background: #211a1d; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+  .dp-trade-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .dp-trade-picker-head h2 { margin: 0; color: #fff; font-size: 18px; }
+  .dp-trade-picker-close { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 50%; color: #e9dadd; background: rgba(255,255,255,.07); cursor: pointer; }
+  .dp-trade-picker-search { display: flex; align-items: center; gap: 10px; margin: 14px 16px; padding: 0 12px; border: 1px solid rgba(205, 130, 142, .25); border-radius: 11px; color: #bdaeb1; background: rgba(255,255,255,.045); }
+  .dp-trade-picker-search input { width: 100%; min-width: 0; padding: 12px 0; border: 0; outline: 0; color: #fff; background: transparent; font: inherit; }
+  .dp-trade-picker-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow-y: auto; padding: 0 16px 16px; }
+  .dp-trade-picker-item { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 9px; border: 1px solid rgba(255,255,255,.075); border-radius: 11px; color: #f1e5e7; background: rgba(255,255,255,.035); text-align: left; cursor: pointer; }
+  .dp-trade-picker-item:hover { border-color: rgba(208, 126, 140, .55); background: rgba(153, 65, 81, .16); }
+  .dp-trade-picker-item img { width: 44px; height: 44px; flex: 0 0 44px; object-fit: contain; }
+  .dp-trade-picker-item-info { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+  .dp-trade-picker-item-name { overflow: hidden; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .dp-trade-picker-item-price { color: #d997a1; font-size: 11px; font-weight: 750; }
+  .dp-trade-picker-empty { grid-column: 1 / -1; padding: 24px 8px; color: #bcaeb1; text-align: center; font-size: 13px; }
+  @media (max-width: 760px) {
+    .dp-page-tabs { order: 3; flex-basis: 100%; width: fit-content; margin: 8px auto 0; }
+    .dp-trade-page { margin-top: 25px; }
+    .dp-trade-board { grid-template-columns: minmax(0,1fr); gap: 13px; }
+    .dp-trade-swap { justify-self: center; transform: rotate(90deg); }
+    .dp-trade-swap:hover { transform: rotate(270deg); }
+  }
+  @media (max-width: 440px) {
+    .dp-page-tab { min-height: 34px; padding: 7px 11px; font-size: 12px; }
+    .dp-trade-picker-list { grid-template-columns: minmax(0,1fr); }
+    .dp-trade-result { align-items: flex-start; padding: 14px; }
+  }
+`;
+
+function TradeCalculator({ items, lang }) {
+  const isRu = lang === "ru";
+  const words = isRu ? {
+    title: "Калькулятор обмена",
+    subtitle: "Сравни стоимость предметов перед обменом",
+    give: "ТЫ ОТДАЁШЬ",
+    receive: "ТЫ ПОЛУЧАЕШЬ",
+    add: "Добавить предмет",
+    total: "Итого",
+    normal: "NORMAL",
+    permanent: "PERMANENT",
+    swap: "Поменять стороны",
+    result: "Результат обмена",
+    waiting: "Добавь предметы с обеих сторон",
+    unknown: "У некоторых предметов нет цены",
+    win: "WIN — выгодно тебе",
+    fair: "FAIR — равноценный обмен",
+    loss: "LOSS — невыгодно тебе",
+    difference: "Разница в твою пользу",
+    differenceLoss: "Переплата по стоимости",
+    picker: "Выбери предмет",
+    search: "Поиск предмета...",
+    empty: "Предметы не найдены",
+    noImage: "Нет изображения",
+    remove: "Убрать предмет"
+  } : {
+    title: "Trade Calculator",
+    subtitle: "Compare item values before trading",
+    give: "YOUR OFFER",
+    receive: "YOU RECEIVE",
+    add: "Add item",
+    total: "Total",
+    normal: "NORMAL",
+    permanent: "PERMANENT",
+    swap: "Swap sides",
+    result: "Trade result",
+    waiting: "Add items to both sides",
+    unknown: "Some items have no value",
+    win: "WIN — good for you",
+    fair: "FAIR — equal trade",
+    loss: "LOSS — bad for you",
+    difference: "Value gained",
+    differenceLoss: "Value overpaid",
+    picker: "Choose an item",
+    search: "Search items...",
+    empty: "No items found",
+    noImage: "No image",
+    remove: "Remove item"
+  };
+
+  const [giveItems, setGiveItems] = useState([null, null, null, null]);
+  const [receiveItems, setReceiveItems] = useState([null, null, null, null]);
+  const [picker, setPicker] = useState(null);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [permanentMode, setPermanentMode] = useState(false);
+
+  const money = (value) => Number(value || 0).toLocaleString(isRu ? "ru-RU" : "en-US", {
+    maximumFractionDigits: 2
+  });
+  const itemName = (item) => (isRu ? item?.name_ru : item?.name_en) || item?.name_en || item?.name_ru || "";
+  const itemPrice = (item) => getTradeItemPrice(item, permanentMode);
+  const itemImage = (item) => item?.type === "fruit" && permanentMode && item.permanent_image_url
+    ? item.permanent_image_url
+    : item?.image_url;
+
+  const filteredPickerItems = useMemo(() => {
+    const normalized = pickerQuery.trim().toLocaleLowerCase();
+    return [...items]
+      .filter((item) => {
+        if (!normalized) return true;
+        return `${item.name_ru || ""} ${item.name_en || ""}`.toLocaleLowerCase().includes(normalized);
+      })
+      .sort((a, b) => {
+        const nameA = (isRu ? a.name_ru : a.name_en) || a.name_en || a.name_ru || "";
+        const nameB = (isRu ? b.name_ru : b.name_en) || b.name_en || b.name_ru || "";
+        return nameA.localeCompare(nameB, isRu ? "ru" : "en");
+      });
+  }, [items, pickerQuery, isRu]);
+
+  const summarize = (selection) => {
+    const selected = selection.filter(Boolean);
+    const missing = selected.filter((item) => itemPrice(item) === null).length;
+    const total = selected.reduce((sum, item) => sum + (itemPrice(item) ?? 0), 0);
+    return { total, selectedCount: selected.length, missing };
+  };
+
+  const giveSummary = summarize(giveItems);
+  const receiveSummary = summarize(receiveItems);
+  const bothSidesHaveItems = giveSummary.selectedCount > 0 && receiveSummary.selectedCount > 0;
+  const hasMissingPrices = giveSummary.missing > 0 || receiveSummary.missing > 0;
+  const difference = receiveSummary.total - giveSummary.total;
+  const resultType = !bothSidesHaveItems || hasMissingPrices
+    ? "pending"
+    : Math.abs(difference) < 0.000001
+      ? "fair"
+      : difference > 0 ? "win" : "loss";
+
+  function openPicker(side, index) {
+    setPicker({ side, index });
+    setPickerQuery("");
+  }
+
+  function chooseItem(item) {
+    if (!picker) return;
+    const setter = picker.side === "give" ? setGiveItems : setReceiveItems;
+    setter((current) => current.map((entry, index) => index === picker.index ? item : entry));
+    setPicker(null);
+    setPickerQuery("");
+  }
+
+  function removeItem(side, index) {
+    const setter = side === "give" ? setGiveItems : setReceiveItems;
+    setter((current) => current.map((entry, itemIndex) => itemIndex === index ? null : entry));
+  }
+
+  function swapSides() {
+    setGiveItems(receiveItems);
+    setReceiveItems(giveItems);
+  }
+
+  function renderSide(side, selection, summary) {
+    const isGive = side === "give";
+    return (
+      <section className="dp-trade-side">
+        <div className="dp-trade-side-head">
+          <h2 className="dp-trade-side-title">{isGive ? words.give : words.receive}</h2>
+          <span className="dp-trade-total">{money(summary.total)}</span>
+        </div>
+        <div className="dp-trade-slots">
+          {selection.map((item, index) => (
+            <div className="dp-trade-slot-wrap" key={`${side}-${index}`}>
+              <button
+                type="button"
+                className={`dp-trade-slot ${item ? "filled" : "empty"}`}
+                onClick={() => openPicker(side, index)}
+                aria-label={item ? `${words.picker}: ${itemName(item)}` : words.add}
+              >
+                {item ? (
+                  <>
+                    {itemImage(item) ? <img className="dp-trade-slot-image" src={itemImage(item)} alt={itemName(item)} loading="lazy" /> : <span className="dp-trade-slot-plus"><Plus size={22} /></span>}
+                    <span className="dp-trade-slot-name">{itemName(item)}</span>
+                    <span className="dp-trade-slot-price">{itemPrice(item) === null ? "—" : money(itemPrice(item))}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="dp-trade-slot-plus"><Plus size={23} /></span>
+                    <span className="dp-trade-slot-hint">{words.add}</span>
+                  </>
+                )}
+              </button>
+              {item && (
+                <button
+                  type="button"
+                  className="dp-trade-slot-remove"
+                  onClick={() => removeItem(side, index)}
+                  aria-label={words.remove}
+                  title={words.remove}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="dp-trade-page">
+      <div className="dp-trade-heading">
+        <div className="dp-trade-eyebrow">DRAZER PRICE</div>
+        <h1>{words.title}</h1>
+        <p>{words.subtitle}</p>
+      </div>
+
+      <div className="dp-trade-mode-row">
+        <button
+          type="button"
+          className="dp-trade-mode"
+          aria-pressed={permanentMode}
+          onClick={() => setPermanentMode((current) => !current)}
+        >
+          {permanentMode ? words.permanent : words.normal}
+          <span aria-hidden="true">⌄</span>
+        </button>
+      </div>
+
+      <div className="dp-trade-board">
+        {renderSide("give", giveItems, giveSummary)}
+        <button type="button" className="dp-trade-swap" onClick={swapSides} title={words.swap} aria-label={words.swap}>
+          <ArrowLeftRight size={19} />
+        </button>
+        {renderSide("receive", receiveItems, receiveSummary)}
+      </div>
+
+      <div className="dp-trade-result" aria-live="polite">
+        <div>
+          <div className="dp-trade-result-label">{words.result}</div>
+          <div className="dp-trade-result-value">
+            {resultType === "win" ? "WIN" : resultType === "fair" ? "FAIR" : resultType === "loss" ? "LOSS" : "—"}
+          </div>
+          <div className="dp-trade-result-note">
+            {!bothSidesHaveItems
+              ? words.waiting
+              : hasMissingPrices
+                ? words.unknown
+                : difference > 0
+                  ? `${words.difference}: +${money(difference)}`
+                  : difference < 0
+                    ? `${words.differenceLoss}: ${money(Math.abs(difference))}`
+                    : words.fair}
+          </div>
+        </div>
+        <span className={`dp-trade-badge ${resultType}`}>
+          {resultType === "win" ? words.win : resultType === "fair" ? words.fair : resultType === "loss" ? words.loss : words.waiting}
+        </span>
+      </div>
+
+      {picker && (
+        <div
+          className="dp-trade-picker-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPicker(null);
+          }}
+        >
+          <div className="dp-trade-picker" role="dialog" aria-modal="true" aria-label={words.picker}>
+            <div className="dp-trade-picker-head">
+              <h2>{words.picker}</h2>
+              <button type="button" className="dp-trade-picker-close" onClick={() => setPicker(null)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <label className="dp-trade-picker-search">
+              <Search size={17} />
+              <input
+                autoFocus
+                value={pickerQuery}
+                onChange={(event) => setPickerQuery(event.target.value)}
+                placeholder={words.search}
+              />
+            </label>
+            <div className="dp-trade-picker-list">
+              {filteredPickerItems.length ? filteredPickerItems.map((item) => {
+                const price = itemPrice(item);
+                return (
+                  <button type="button" className="dp-trade-picker-item" key={item.id} onClick={() => chooseItem(item)}>
+                    {itemImage(item) ? <img src={itemImage(item)} alt="" loading="lazy" /> : <span className="dp-trade-slot-plus"><Plus size={18} /></span>}
+                    <span className="dp-trade-picker-item-info">
+                      <span className="dp-trade-picker-item-name">{itemName(item)}</span>
+                      <span className="dp-trade-picker-item-price">{price === null ? "—" : money(price)}</span>
+                    </span>
+                  </button>
+                );
+              }) : <div className="dp-trade-picker-empty">{words.empty}</div>}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function App() {
   const [lang, setLang] = useState("ru");
+  const [activeTab, setActiveTab] = useState("catalog");
   const [items, setItems] = useState([]);
   const [permanentItems, setPermanentItems] = useState({});
   const [showPermanent, setShowPermanent] = useState(false);
@@ -268,14 +682,25 @@ useEffect(() => {
 }, [filtered.length]);
   return (
   <div className="app-shell">
+    <style>{tradeCalculatorStyles}</style>
     <header className="topbar">
-      <a className="brand" href="#"><span className="brand-mark">DP</span><span><b>{t.title}</b><small>{t.subtitle}</small></span></a>
+      <a className="brand" href="#" onClick={() => setActiveTab("catalog")}><span className="brand-mark">DP</span><span><b>{t.title}</b><small>{t.subtitle}</small></span></a>
+      <nav className="dp-page-tabs" aria-label={lang === "ru" ? "Разделы сайта" : "Site sections"}>
+        <button type="button" className={`dp-page-tab ${activeTab === "catalog" ? "active" : ""}`} onClick={() => setActiveTab("catalog")}>
+          {lang === "ru" ? "Каталог" : "Catalog"}
+        </button>
+        <button type="button" className={`dp-page-tab ${activeTab === "calculator" ? "active" : ""}`} onClick={() => setActiveTab("calculator")}>
+          <CalculatorIcon size={15} />{lang === "ru" ? "Калькулятор" : "Calculator"}
+        </button>
+      </nav>
       <div className="header-actions">
         <button className="icon-btn language" onClick={() => setLang(lang === "ru" ? "en" : "ru")} title={t.language}><Globe2 size={17}/>{lang.toUpperCase()}</button>
       </div>
     </header>
 
     <main>
+      <div style={{ display: activeTab === "catalog" ? "block" : "none" }}>
+      <>
       <section className="hero">
         <div className="eyebrow">COMMUNITY ITEM CATALOG</div>
         <h1>
@@ -422,6 +847,11 @@ useEffect(() => {
               {session && <div className="card-tools"><button onClick={() => {startEdit(item);setAdminOpen(true)}}><Pencil size={14}/>{t.edit}</button><button onClick={() => deleteItem(item.id)}><Trash2 size={14}/>{t.delete}</button></div>}
             </article>)}</div>}
       </section>
+      </>
+      </div>
+      <div style={{ display: activeTab === "calculator" ? "block" : "none" }}>
+        <TradeCalculator items={items} lang={lang} />
+      </div>
     </main>
     <footer><span className="brand-mark small">DP</span><span>Drazer Price</span><span className="footer-note">Unofficial community project</span></footer>
 
